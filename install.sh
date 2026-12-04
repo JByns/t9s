@@ -64,7 +64,7 @@ build() {
 
 download() {
 	tmp=$1
-	[ -n "$tag" ] || die "this checkout has no release tag; install Go to build it, or check out a tag (git checkout v0.2.0)"
+	[ -n "$tag" ] || die "this checkout has no release tag; install Go to build it, or check out a tag (git checkout v0.3.0)"
 	asset="t9s_linux_${arch}.tar.gz"
 	say "downloading $asset for $tag from github.com/$repo"
 	if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then

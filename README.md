@@ -12,7 +12,7 @@ Cmon:       https://localhost:9501 <1> Redis Cluster          <t>     Top       
 User:       dba (admins) full      <2> MySQL Galera Cluster   <a>     Alarms      <:>   Command
 Clusters:   7 (1 failed)           <3> PostgreSQL Streaming   <s>     Start       </>   Filter
 Alarms:     0                      <4> MySQL Replication      <S>     Stop        <d>   Describe
-t9s:        0.2.0                  <5> MongoDB Replica        <ctrl-r> Restart    <esc> Back
+t9s:        0.3.0                  <5> MongoDB Replica        <ctrl-r> Restart    <esc> Back
 ╔════════════════════════════ nodes(MSSQL_AO_Async)[2] ═════════════════════════════╗
 ║ CID  CLUSTER         HOST             IP          PORT  TYPE   ROLE       STATUS    ║
 ║  35  MSSQL_AO_Async  ct-jessie-node4  10.10.16.8  1433  mssql  PRIMARY    Online    ║
@@ -25,9 +25,41 @@ It talks only to the cmon on the machine it runs on, and cmon does the work
 on the database nodes. The [diagram in How t9s works](#how-t9s-works) shows
 the whole picture, from install to the database nodes.
 
+## What's new
+
+**v0.3.0: permissions come from your ClusterControl user**
+
+- The `--write` option is removed. t9s no longer has a read-only or write mode
+  of its own.
+- What you can change is exactly what your ClusterControl user may do, as
+  granted in ClusterControl **User management** (teams and cluster
+  permissions). For example, a user in a team with view-only access to the
+  clusters gets `read-only`; a team with full access gets `full`.
+- The header shows your user, its team and its access level:
+  `User: RW (ReadWrite) full`. The access level also shows at the bottom right.
+- Keys you may not use are dimmed. Pressing one explains why, for example
+  `not allowed: RO (ReadOnly) has no execute access to CH-Shard (set in User management)`.
+- Changes in User management show up within a minute, without restarting t9s.
+- Details: [step 7](#7-what-you-can-change-your-clustercontrol-permissions).
+
+**v0.2.0: new name, t9s**
+
+- The tool was renamed from `c9s` to `t9s`: the command, the repository
+  (`github.com/JByns/t9s`), the release files and the `T9S_*` environment
+  variables. The old repository address still redirects here.
+
+**Upgrading from an older version**
+
+| You have | What to do |
+|---|---|
+| v0.2.0 | In your `t9s` folder: `git fetch --tags --force && git reset --hard origin/main && sudo ./install.sh` (once, instead of `git pull`, because the repository history was cleaned up). Start `t9s` without `--write`; if a script or alias still passes `--write`, remove it, or t9s stops with `flag provided but not defined: -write`. |
+| `c9s` (before v0.2.0) | Clone again: `git clone https://github.com/JByns/t9s.git && cd t9s && sudo ./install.sh`, then remove the old program with `sudo rm /usr/local/bin/c9s` and the old `c9s` folder. Start it as `t9s`. |
+
 ---
 
 ## Contents
+
+**[What's new](#whats-new)**: changes in v0.3.0 and v0.2.0, and how to upgrade
 
 **Getting started (follow in order)**
 
@@ -101,7 +133,7 @@ No GitHub account or login is needed: the repository is public.
 To install a specific version instead of the newest code, check out its tag:
 
 ```bash
-git checkout v0.2.0
+git checkout v0.3.0
 ```
 
 ## 3. Install t9s on the controller
@@ -122,9 +154,9 @@ The installer picks the right way by itself:
 You should see something like:
 
 ```
-==> downloading t9s_linux_amd64.tar.gz for v0.2.0 from github.com/JByns/t9s
+==> downloading t9s_linux_amd64.tar.gz for v0.3.0 from github.com/JByns/t9s
 ==> checksum OK
-==> installed /usr/local/bin/t9s (t9s 0.2.0)
+==> installed /usr/local/bin/t9s (t9s 0.3.0)
 ==> ready: run  t9s  (what you can change follows your ClusterControl user)
 ```
 
@@ -157,12 +189,12 @@ Instead of cloning, you can install a package from the releases page,
 Download it on the controller and install it, for example:
 
 ```bash
-curl -fLO https://github.com/JByns/t9s/releases/download/v0.2.0/t9s_0.2.0_linux_amd64.rpm
+curl -fLO https://github.com/JByns/t9s/releases/download/v0.3.0/t9s_0.3.0_linux_amd64.rpm
 ```
 
 ```bash
-sudo apt install ./t9s_0.2.0_linux_amd64.deb     # Debian / Ubuntu
-sudo dnf install ./t9s_0.2.0_linux_amd64.rpm     # RHEL / Rocky / Alma / Oracle
+sudo apt install ./t9s_0.3.0_linux_amd64.deb     # Debian / Ubuntu
+sudo dnf install ./t9s_0.3.0_linux_amd64.rpm     # RHEL / Rocky / Alma / Oracle
 ```
 
 Packages install the program as `/usr/bin/t9s`.
@@ -686,7 +718,8 @@ t9s rpc /v2/alarm/ getAlarms '{"cluster_id":35}'
 ## Upgrade and uninstall
 
 **Upgrade** (installed with `install.sh`): in your `t9s` folder, get the new
-code and run the installer again:
+code and run the installer again. Coming from v0.2.0 or from `c9s`? See
+[What's new](#whats-new) first.
 
 ```bash
 cd t9s
@@ -716,7 +749,7 @@ t9s keeps no files of its own, so nothing else needs cleaning up.
 |---|---|
 | `install.sh`: `could not download ...` | The controller cannot reach github.com (no internet access or a proxy is needed). Copy a release file in by hand ([alternative](#alternative-install-a-release-package)), or set `https_proxy` and run `sudo ./install.sh` again. |
 | `install.sh`: `cannot write to /usr/local/bin` | Run it with `sudo`, or use `PREFIX=$HOME/.local ./install.sh`. |
-| `install.sh`: `this checkout has no release tag` | You cloned without tags or are on a branch with no release yet. Run `git fetch --tags`, or `git checkout v0.2.0`. |
+| `install.sh`: `this checkout has no release tag` | You cloned without tags or are on a branch with no release yet. Run `git fetch --tags`, or `git checkout v0.3.0`. |
 | `t9s: command not found` | Not installed, or its folder is not in your `PATH`. Repeat [step 3](#3-install-t9s-on-the-controller). |
 | `controller ... is not this machine` | The client config points at another host. t9s only runs on the controller: SSH to it and run t9s there. |
 | `cannot reach cmon at ...` | You are not on the controller, or cmon is stopped. Check `systemctl status cmon`; start it with `systemctl start cmon`. |
@@ -806,7 +839,7 @@ name, aliases, columns and a `Fetch` function that makes the RPC call. Add keys
 for it in `actionsFor` in `internal/ui/actions.go`. Use `t9s rpc` on a real
 controller first to learn the field names.
 
-**Releasing:** push a tag such as `v0.2.0`. GitHub Actions runs the tests,
+**Releasing:** push a tag such as `v0.3.0`. GitHub Actions runs the tests,
 then GoReleaser builds the `.tar.gz`, `.deb` and `.rpm` files and attaches
 them to the GitHub release.
 
