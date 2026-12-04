@@ -12,7 +12,7 @@ Cmon:       https://localhost:9501 <1> Redis Cluster          <t>     Top       
 User:       dba (admins) full      <2> MySQL Galera Cluster   <a>     Alarms      <:>   Command
 Clusters:   7 (1 failed)           <3> PostgreSQL Streaming   <s>     Start       </>   Filter
 Alarms:     0                      <4> MySQL Replication      <S>     Stop        <d>   Describe
-t9s:        0.3.0                  <5> MongoDB Replica        <ctrl-r> Restart    <esc> Back
+t9s:        0.3.1                  <5> MongoDB Replica        <ctrl-r> Restart    <esc> Back
 ╔════════════════════════════ nodes(MSSQL_AO_Async)[2] ═════════════════════════════╗
 ║ CID  CLUSTER         HOST             IP          PORT  TYPE   ROLE       STATUS    ║
 ║  35  MSSQL_AO_Async  ct-jessie-node4  10.10.16.8  1433  mssql  PRIMARY    Online    ║
@@ -26,6 +26,17 @@ on the database nodes. The [diagram in How t9s works](#how-t9s-works) shows
 the whole picture, from install to the database nodes.
 
 ## What's new
+
+**v0.3.1: a colour for each state**
+
+- Cluster states and node statuses each have their own colour, based on the
+  ClusterControl web UI: green operational, red failed, amber degraded, blue
+  starting, plus orange (offline, shutting down), violet (recovering), cyan
+  (stopped) and grey (unknown). See [State colours](#state-colours).
+- Only the state column is coloured, so the table stays easy to read; a failed
+  cluster or node still turns the whole row red.
+- `install.sh` now says so when your checkout has changes that are not in a
+  release yet (it installs the newest release unless Go is installed).
 
 **v0.3.0: permissions come from your ClusterControl user**
 
@@ -59,7 +70,7 @@ the whole picture, from install to the database nodes.
 
 ## Contents
 
-**[What's new](#whats-new)**: changes in v0.3.0 and v0.2.0, and how to upgrade
+**[What's new](#whats-new)**: changes in v0.3.1, v0.3.0 and v0.2.0, and how to upgrade
 
 **Getting started (follow in order)**
 
@@ -133,7 +144,7 @@ No GitHub account or login is needed: the repository is public.
 To install a specific version instead of the newest code, check out its tag:
 
 ```bash
-git checkout v0.3.0
+git checkout v0.3.1
 ```
 
 ## 3. Install t9s on the controller
@@ -154,9 +165,9 @@ The installer picks the right way by itself:
 You should see something like:
 
 ```
-==> downloading t9s_linux_amd64.tar.gz for v0.3.0 from github.com/JByns/t9s
+==> downloading t9s_linux_amd64.tar.gz for v0.3.1 from github.com/JByns/t9s
 ==> checksum OK
-==> installed /usr/local/bin/t9s (t9s 0.3.0)
+==> installed /usr/local/bin/t9s (t9s 0.3.1)
 ==> ready: run  t9s  (what you can change follows your ClusterControl user)
 ```
 
@@ -189,12 +200,12 @@ Instead of cloning, you can install a package from the releases page,
 Download it on the controller and install it, for example:
 
 ```bash
-curl -fLO https://github.com/JByns/t9s/releases/download/v0.3.0/t9s_0.3.0_linux_amd64.rpm
+curl -fLO https://github.com/JByns/t9s/releases/download/v0.3.1/t9s_0.3.1_linux_amd64.rpm
 ```
 
 ```bash
-sudo apt install ./t9s_0.3.0_linux_amd64.deb     # Debian / Ubuntu
-sudo dnf install ./t9s_0.3.0_linux_amd64.rpm     # RHEL / Rocky / Alma / Oracle
+sudo apt install ./t9s_0.3.1_linux_amd64.deb     # Debian / Ubuntu
+sudo dnf install ./t9s_0.3.1_linux_amd64.rpm     # RHEL / Rocky / Alma / Oracle
 ```
 
 Packages install the program as `/usr/bin/t9s`.
@@ -767,7 +778,8 @@ t9s keeps no files of its own, so nothing else needs cleaning up.
 |---|---|
 | `install.sh`: `could not download ...` | The controller cannot reach github.com (no internet access or a proxy is needed). Copy a release file in by hand ([alternative](#alternative-install-a-release-package)), or set `https_proxy` and run `sudo ./install.sh` again. |
 | `install.sh`: `cannot write to /usr/local/bin` | Run it with `sudo`, or use `PREFIX=$HOME/.local ./install.sh`. |
-| `install.sh`: `this checkout has no release tag` | You cloned without tags or are on a branch with no release yet. Run `git fetch --tags`, or `git checkout v0.3.0`. |
+| `install.sh`: `this checkout has changes newer than the vX release` | `git pull` brought changes that are not released yet. Without Go, `install.sh` installs the newest release. Wait for the next release, or install Go to build the newest code. |
+| `install.sh`: `this checkout has no release tag` | You cloned without tags or are on a branch with no release yet. Run `git fetch --tags`, or `git checkout v0.3.1`. |
 | `t9s: command not found` | Not installed, or its folder is not in your `PATH`. Repeat [step 3](#3-install-t9s-on-the-controller). |
 | `controller ... is not this machine` | The client config points at another host. t9s only runs on the controller: SSH to it and run t9s there. |
 | `cannot reach cmon at ...` | You are not on the controller, or cmon is stopped. Check `systemctl status cmon`; start it with `systemctl start cmon`. |
@@ -858,7 +870,7 @@ name, aliases, columns and a `Fetch` function that makes the RPC call. Add keys
 for it in `actionsFor` in `internal/ui/actions.go`. Use `t9s rpc` on a real
 controller first to learn the field names.
 
-**Releasing:** push a tag such as `v0.3.0`. GitHub Actions runs the tests,
+**Releasing:** push a tag such as `v0.3.1`. GitHub Actions runs the tests,
 then GoReleaser builds the `.tar.gz`, `.deb` and `.rpm` files and attaches
 them to the GitHub release.
 

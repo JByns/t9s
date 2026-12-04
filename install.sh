@@ -41,7 +41,11 @@ repo=$(git config --get remote.origin.url 2>/dev/null |
 
 # Version of this checkout: the tag it is on, else the newest tag before it.
 tag=$(git describe --tags --exact-match 2>/dev/null || true)
-[ -n "$tag" ] || tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
+ahead=
+if [ -z "$tag" ]; then
+	tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
+	ahead=yes # the checkout has changes that are not in a release yet
+fi
 version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 # --- method 1: build from source -----------------------------------------
@@ -64,8 +68,12 @@ build() {
 
 download() {
 	tmp=$1
-	[ -n "$tag" ] || die "this checkout has no release tag; install Go to build it, or check out a tag (git checkout v0.3.0)"
+	[ -n "$tag" ] || die "this checkout has no release tag; install Go to build it, or check out a tag (git checkout v0.3.1)"
 	asset="t9s_linux_${arch}.tar.gz"
+	if [ -n "$ahead" ]; then
+		warn "this checkout has changes newer than the $tag release; installing $tag."
+		warn "To get them: wait for the next release, or install Go $need_go+ to build from source."
+	fi
 	say "downloading $asset for $tag from github.com/$repo"
 	if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
 		gh release download "$tag" -R "$repo" -p "$asset" -p checksums.txt -D "$tmp" ||
