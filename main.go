@@ -43,7 +43,6 @@ func main() {
 	user := flag.String("user", "", "ClusterControl user (default: cmon_user from the client config)")
 	key := flag.String("key", "", "RSA private key for login (default: ~/.s9s/<user>.key)")
 	refresh := flag.Duration("refresh", 5*time.Second, "refresh interval")
-	write := flag.Bool("write", false, "allow actions that change clusters")
 	flag.Parse()
 
 	if flag.Arg(0) == "version" {
@@ -70,7 +69,7 @@ func main() {
 
 	ensureUTF8()
 	app := ui.New(client, ui.Options{
-		Refresh: *refresh, AllowWrite: *write, Version: version, Host: local.Host,
+		Refresh: *refresh, Version: version, Host: local.Host,
 	})
 	if err := app.Run(); err != nil {
 		fail(err)

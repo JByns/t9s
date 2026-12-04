@@ -42,9 +42,12 @@ var (
 
 // Colour names for tags built at run time ("[" + tagBad + "]").
 const (
-	tagInk  = "#e8eaf6"
-	tagBad  = "#ff5a5a"
-	tagWarn = "#ffb020"
+	tagInk   = "#e8eaf6"
+	tagBad   = "#ff5a5a"
+	tagWarn  = "#ffb020"
+	tagOK    = "#3ddc97"
+	tagLabel = "#9ea6d8"
+	tagDim   = "#7d84b2"
 )
 
 // applyTheme sets the defaults every tview widget starts from.

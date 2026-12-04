@@ -15,8 +15,11 @@ mock:
 	go run ./cmd/mockcmon
 
 # dev runs t9s against the mock controller (start `make mock` first).
+# The mock has three users: admin (all rights), ops (changes on clusters 13
+# and 16 only) and viewer (read-only): make dev MOCK_USER=viewer
+MOCK_USER ?= admin
 dev: build
-	T9S_CONTROLLER=http://127.0.0.1:9501 CC_PASSWORD=x ./bin/t9s --user admin --write
+	T9S_CONTROLLER=http://127.0.0.1:9501 CC_PASSWORD=x ./bin/t9s --user $(MOCK_USER)
 
 linux:
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o bin/t9s-linux-amd64 .

@@ -111,4 +111,4 @@ case ":$PATH:" in
 	*":$BIN_DIR:"*) ;;
 	*) warn "$BIN_DIR is not in your PATH; add it, or run $BIN_DIR/t9s" ;;
 esac
-say "ready: run  t9s  (add --write to make changes)"
+say "ready: run  t9s  (what you can change follows your ClusterControl user)"

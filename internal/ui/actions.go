@@ -16,7 +16,7 @@ import (
 type Action struct {
 	Key   string // "enter", "s", "S", "ctrl-r", ...
 	Label string
-	Write bool // changes something on the cluster: needs --write
+	Need  Right // ClusterControl permission the action needs (see access.go)
 	Run   func(row rpc.Map)
 }
 
@@ -26,51 +26,51 @@ func (a *App) actionsFor(view string) []Action {
 	switch view {
 	case "clusters":
 		return []Action{
-			{"enter", "Nodes", false, func(r rpc.Map) { a.drill("nodes", Scope{ClusterID: cid(r)}) }},
-			{"l", "Logs", false, func(r rpc.Map) { a.drill("logs", Scope{ClusterID: cid(r)}) }},
-			{"j", "Jobs", false, func(r rpc.Map) { a.drill("jobs", Scope{ClusterID: cid(r)}) }},
-			{"a", "Alarms", false, func(r rpc.Map) { a.drill("alarms", Scope{ClusterID: cid(r)}) }},
-			{"t", "Top", false, func(r rpc.Map) { a.drill("top", Scope{ClusterID: cid(r)}) }},
-			{"b", "Backup now", true, a.createBackup},
-			{"m", "Maintenance", true, a.toggleMaintenance},
-			{"ctrl-r", "Rolling restart", true, a.rollingRestart},
+			{"enter", "Nodes", ReadOnly, func(r rpc.Map) { a.drill("nodes", Scope{ClusterID: cid(r)}) }},
+			{"l", "Logs", ReadOnly, func(r rpc.Map) { a.drill("logs", Scope{ClusterID: cid(r)}) }},
+			{"j", "Jobs", ReadOnly, func(r rpc.Map) { a.drill("jobs", Scope{ClusterID: cid(r)}) }},
+			{"a", "Alarms", ReadOnly, func(r rpc.Map) { a.drill("alarms", Scope{ClusterID: cid(r)}) }},
+			{"t", "Top", ReadOnly, func(r rpc.Map) { a.drill("top", Scope{ClusterID: cid(r)}) }},
+			{"b", "Backup now", NeedExec, a.createBackup},
+			{"m", "Maintenance", NeedCmon, a.toggleMaintenance},
+			{"ctrl-r", "Rolling restart", NeedExec, a.rollingRestart},
 		}
 	case "nodes":
 		return []Action{
-			{"enter", "Node logs", false, func(r rpc.Map) { a.drill("logs", nodeScope(r)) }},
-			{"t", "Top", false, func(r rpc.Map) { a.drill("top", nodeScope(r)) }},
-			{"a", "Alarms", false, func(r rpc.Map) { a.drill("alarms", nodeScope(r)) }},
-			{"s", "Start", true, func(r rpc.Map) { a.nodeJob(r, "start", "Starting Node", false) }},
-			{"S", "Stop", true, func(r rpc.Map) { a.nodeJob(r, "stop", "Stopping Node", true) }},
-			{"ctrl-r", "Restart", true, func(r rpc.Map) { a.nodeJob(r, "restart", "Restarting Node", false) }},
-			{"m", "Maintenance", true, a.toggleMaintenance},
-			{"p", "Promote", true, a.promote},
+			{"enter", "Node logs", ReadOnly, func(r rpc.Map) { a.drill("logs", nodeScope(r)) }},
+			{"t", "Top", ReadOnly, func(r rpc.Map) { a.drill("top", nodeScope(r)) }},
+			{"a", "Alarms", ReadOnly, func(r rpc.Map) { a.drill("alarms", nodeScope(r)) }},
+			{"s", "Start", NeedExec, func(r rpc.Map) { a.nodeJob(r, "start", "Starting Node", false) }},
+			{"S", "Stop", NeedExec, func(r rpc.Map) { a.nodeJob(r, "stop", "Stopping Node", true) }},
+			{"ctrl-r", "Restart", NeedExec, func(r rpc.Map) { a.nodeJob(r, "restart", "Restarting Node", false) }},
+			{"m", "Maintenance", NeedCmon, a.toggleMaintenance},
+			{"p", "Promote", NeedExec, a.promote},
 		}
 	case "jobs":
 		return []Action{
-			{"enter", "Follow log", false, a.jobLog},
-			{"ctrl-k", "Abort job", true, a.abortJob},
+			{"enter", "Follow log", ReadOnly, a.jobLog},
+			{"ctrl-k", "Abort job", NeedExec, a.abortJob},
 		}
 	case "alarms":
 		return []Action{
-			{"a", "Acknowledge", true, a.ackAlarm},
+			{"a", "Acknowledge", NeedWrite, a.ackAlarm},
 		}
 	case "backups":
 		return []Action{
-			{"c", "Create backup", true, a.createBackup},
-			{"r", "Restore", true, a.restoreBackup},
+			{"c", "Create backup", NeedExec, a.createBackup},
+			{"r", "Restore", NeedExec, a.restoreBackup},
 		}
 	case "logs":
 		return []Action{
-			{"enter", "View file", false, a.viewLogFile},
+			{"enter", "View file", ReadOnly, a.viewLogFile},
 		}
 	case "top":
 		return []Action{
-			{"ctrl-k", "Kill query", true, a.killProcess},
+			{"ctrl-k", "Kill query", NeedExec, a.killProcess},
 		}
 	case "maintenance":
 		return []Action{
-			{"ctrl-d", "End maintenance", true, a.endMaintenance},
+			{"ctrl-d", "End maintenance", NeedCmon, a.endMaintenance},
 		}
 	}
 	return nil
@@ -193,7 +193,7 @@ func (a *App) createJob(clusterID int, title, command string, data rpc.Map) {
 		})
 		a.tv.QueueUpdateDraw(func() {
 			if err != nil {
-				a.flash("[#ff5a5a]" + tview.Escape(err.Error()))
+				a.flash(errText(err))
 				return
 			}
 			job, _ := r["job"].(map[string]any)
@@ -250,7 +250,7 @@ func (a *App) simpleCall(path, op string, params rpc.Map, okMsg string) {
 		_, err := c.Call(path, op, params)
 		a.tv.QueueUpdateDraw(func() {
 			if err != nil {
-				a.flash("[#ff5a5a]" + tview.Escape(err.Error()))
+				a.flash(errText(err))
 				return
 			}
 			a.flash("[#3ddc97]" + tview.Escape(okMsg))

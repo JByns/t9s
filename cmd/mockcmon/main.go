@@ -25,6 +25,51 @@ var (
 	acked  = map[float64]bool{}
 )
 
+// Users of the mock and their rights, like teams and cluster permissions in
+// ClusterControl User management. x = execute (jobs), w = write.
+type perm struct{ exec, write bool }
+
+var users = map[string]struct {
+	teams    []string
+	clusters map[int]perm // missing cluster = read only; nil map = all rights
+}{
+	"admin":  {teams: []string{"admins"}},
+	"ops":    {teams: []string{"operators"}, clusters: map[int]perm{13: {true, true}, 16: {true, true}}},
+	"viewer": {teams: []string{"viewers"}, clusters: map[int]perm{}},
+}
+
+// rights returns the permission of a user on a cluster.
+func rights(user string, clusterID int) perm {
+	u, ok := users[user]
+	if !ok {
+		return perm{}
+	}
+	if u.clusters == nil {
+		return perm{true, true}
+	}
+	return u.clusters[clusterID]
+}
+
+// sessionUser is the user logged in with the request's session cookie.
+func sessionUser(r *http.Request) string {
+	if c, err := r.Cookie("cmon-sid"); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+func intOf(v any) int {
+	switch t := v.(type) {
+	case float64:
+		return int(t)
+	case int:
+		return t
+	}
+	var n int
+	fmt.Sscan(fmt.Sprint(v), &n)
+	return n
+}
+
 func ts(ago time.Duration) string {
 	return time.Now().Add(-ago).UTC().Format("2006-01-02T15:04:05.000Z")
 }
@@ -63,6 +108,7 @@ func clusters() []any {
 	defer mu.Unlock()
 	for _, c := range cl {
 		cm := c.(M)
+		cm["cdt_path"] = "/"
 		for _, p := range maint {
 			if p["is_active"] == true && p["hostname"] == "" && p["cluster_id"] == cm["cluster_id"] {
 				cm["maintenance_mode_active"] = true
@@ -102,11 +148,53 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	op, _ := req["operation"].(string)
 	reply := M{"request_status": "Ok"}
+	user := sessionUser(r)
+	// Execute / write checks, with the replies cmon gives.
+	denyExec := func(clusterID int, status, msg string) bool {
+		if rights(user, clusterID).exec {
+			return false
+		}
+		reply = M{"request_status": status, "error_string": fmt.Sprintf(msg, clusterID)}
+		return true
+	}
 	switch op {
-	case "authenticateWithPassword", "authenticateResponse":
-		http.SetCookie(w, &http.Cookie{Name: "cmon-sid", Value: "mock"})
-	case "authenticate":
-		reply["challenge"] = "mock-challenge"
+	case "authenticateWithPassword", "authenticate":
+		name, _ := req["user_name"].(string)
+		if name == "" {
+			name, _ = req["username"].(string)
+		}
+		if _, ok := users[name]; !ok {
+			reply = M{"request_status": "AccessDenied", "error_string": "Username or password is incorrect."}
+			break
+		}
+		http.SetCookie(w, &http.Cookie{Name: "cmon-sid", Value: name})
+		if op == "authenticate" {
+			reply["challenge"] = "mock-challenge"
+		}
+	case "authenticateResponse":
+	case "whoAmI":
+		var groups []any
+		for _, g := range users[user].teams {
+			groups = append(groups, M{"group_name": g})
+		}
+		reply["user"] = M{"user_name": user, "groups": groups}
+	case "checkAccess":
+		path, _ := req["path"].(string)
+		privs, _ := req["privileges"].(string)
+		var found M
+		for _, c := range clusters() {
+			if "/"+c.(M)["cluster_name"].(string) == path {
+				found = c.(M)
+			}
+		}
+		if found == nil {
+			reply = M{"request_status": "ObjectNotFound", "error_string": "Error while checking permissions: Path '" + path + "' was not found."}
+			break
+		}
+		p := rights(user, intOf(found["cluster_id"]))
+		if (strings.Contains(privs, "x") && !p.exec) || (strings.Contains(privs, "w") && !p.write) {
+			reply = M{"request_status": "AccessDenied", "error_string": "Access to object for user '" + user + "' is not granted."}
+		}
 	case "getAllClusterInfo":
 		reply["clusters"] = clusters()
 	case "getJobInstances":
@@ -126,6 +214,17 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		}
 		reply["messages"] = msgs
 	case "killJobInstance", "removeMaintenance", "killProcess":
+		if op == "killProcess" && denyExec(intOf(req["cluster_id"]), "AccessDenied", "Execute access to cluster %d for user "+user+" is denied.") {
+			break
+		}
+		if op == "killJobInstance" {
+			for _, j := range jobs() {
+				if fmt.Sprint(j.(M)["job_id"]) == fmt.Sprint(req["job_id"]) &&
+					denyExec(intOf(j.(M)["cluster_id"]), "ObjectNotFound", "Access to cluster %d is denied.") {
+					break
+				}
+			}
+		}
 		if op == "removeMaintenance" {
 			mu.Lock()
 			for _, p := range maint {
@@ -151,6 +250,10 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		mu.Unlock()
 		reply["alarms"] = scoped(out, req, "cluster_id")
 	case "ignoreAlarm":
+		if !rights(user, intOf(req["cluster_id"])).write {
+			reply = M{"request_status": "AccessDenied", "error_string": "Access denied."}
+			break
+		}
 		mu.Lock()
 		acked[req["alarm_id"].(float64)] = true
 		mu.Unlock()
@@ -239,9 +342,12 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		if reply["request_status"] == "InvalidRequest" {
 			break
 		}
+		if denyExec(intOf(req["cluster_id"]), "ObjectNotFound", "Access to cluster %d is denied.") {
+			break
+		}
 		mu.Lock()
 		nextID++
-		e := M{"job_id": nextID, "cluster_id": req["cluster_id"], "status": "DEFINED", "title": job["title"], "user_name": "admin", "created": ts(0)}
+		e := M{"job_id": nextID, "cluster_id": req["cluster_id"], "status": "DEFINED", "title": job["title"], "user_name": user, "created": ts(0)}
 		extra = append(extra, e)
 		mu.Unlock()
 		reply["job"] = e

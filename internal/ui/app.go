@@ -23,9 +23,8 @@ const logo = `[#ff3fa5::b] _    ___
 
 // Options configure the application.
 type Options struct {
-	Refresh    time.Duration
-	AllowWrite bool
-	Version    string
+	Refresh time.Duration
+	Version string
 	// Host is the controller's short host name, shown in the header and
 	// as the first part of the path bar.
 	Host string
@@ -41,6 +40,7 @@ type App struct {
 	detail                *tview.TextView
 	prompt                *tview.InputField
 	path, status          *tview.TextView
+	footer                *tview.Flex
 	body                  *tview.Flex
 	pages                 *tview.Pages
 
@@ -60,6 +60,11 @@ type App struct {
 	flashUntil time.Time
 	lastLoad   time.Time
 	alarmCount int
+
+	// What the user may change, from ClusterControl (see access.go).
+	teams    []string
+	access   map[int]clusterAccess
+	accessAt time.Time
 }
 
 type view struct {
@@ -80,6 +85,7 @@ func New(client *rpc.Client, opts Options) *App {
 // Run starts the event loop.
 func (a *App) Run() error {
 	go a.ticker()
+	go a.loadUser()
 	return a.tv.Run()
 }
 
@@ -126,7 +132,8 @@ func (a *App) build() {
 
 	a.path = tview.NewTextView().SetDynamicColors(true)
 	a.status = tview.NewTextView().SetDynamicColors(true).SetTextAlign(tview.AlignRight)
-	footer := tview.NewFlex().AddItem(a.path, 0, 1, false).AddItem(a.status, 0, 1, false)
+	a.footer = tview.NewFlex().AddItem(a.path, 0, 1, false).AddItem(a.status, 0, 1, false)
+	footer := a.footer
 
 	a.body = tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(top, 7, 0, false).
@@ -184,6 +191,9 @@ func (a *App) refresh() {
 			clusters = rows
 		} else {
 			clusters, _ = clusterInfo(c)
+		}
+		if clusters != nil {
+			go a.refreshAccess(c, clusters)
 		}
 		alarms := -1
 		if ar, aerr := c.Call("/v2/alarm/", "getAlarms", rpc.Map{}); aerr == nil {
@@ -343,6 +353,7 @@ func (a *App) renderFooter() {
 	if time.Now().Before(a.flashUntil) {
 		return
 	}
+	a.footer.ResizeItem(a.status, 0, 1)
 	var b strings.Builder
 	if a.filter != "" {
 		fmt.Fprintf(&b, "[#ff3fa5]/%s  ", tview.Escape(a.filter))
@@ -351,17 +362,15 @@ func (a *App) renderFooter() {
 	if !a.lastLoad.IsZero() {
 		fmt.Fprintf(&b, " (%s ago)", shortDur(time.Since(a.lastLoad)))
 	}
-	if a.opts.AllowWrite {
-		b.WriteString("  [#ff5a5a::b]RW ")
-	} else {
-		b.WriteString("  [#3ddc97::b]RO ")
-	}
+	level, color := a.accessSummary()
+	fmt.Fprintf(&b, "  [%s::b]%s ", color, level)
 	a.status.SetText(b.String())
 }
 
 // flash shows a message in the status line for a few seconds.
 func (a *App) flash(msg string) {
 	a.flashUntil = time.Now().Add(6 * time.Second)
+	a.footer.ResizeItem(a.status, 0, 4) // room for longer messages
 	a.status.SetText(msg + " ")
 }
 
@@ -372,13 +381,10 @@ func (a *App) renderHeader() {
 			failed++
 		}
 	}
-	mode := "[#3ddc97]RO"
-	if a.opts.AllowWrite {
-		mode = "[#ff5a5a]RW"
-	}
+	level, color := a.accessSummary()
 	fmt.Fprintf(a.header.Clear(),
-		"[#9ea6d8]Controller: [#e8eaf6]%s [%s[#e8eaf6]]\n[#9ea6d8]Cmon:       [#e8eaf6]%s\n[#9ea6d8]User:       [#e8eaf6]%s\n[#9ea6d8]Clusters:   [#e8eaf6]%d ([#ff5a5a]%d failed[#e8eaf6])\n[#9ea6d8]Alarms:     [%s]%d[#e8eaf6]\n[#9ea6d8]t9s:        [#e8eaf6]%s",
-		tview.Escape(a.host), mode, tview.Escape(a.rpc.BaseURL), tview.Escape(a.rpc.User),
+		"[#9ea6d8]Controller: [#e8eaf6]%s\n[#9ea6d8]Cmon:       [#e8eaf6]%s\n[#9ea6d8]User:       [#e8eaf6]%s [%s]%s\n[#9ea6d8]Clusters:   [#e8eaf6]%d ([#ff5a5a]%d failed[#e8eaf6])\n[#9ea6d8]Alarms:     [%s]%d[#e8eaf6]\n[#9ea6d8]t9s:        [#e8eaf6]%s",
+		tview.Escape(a.host), tview.Escape(a.rpc.BaseURL), tview.Escape(a.userLabel()), color, level,
 		len(a.clusters), failed, map[bool]string{true: tagBad, false: tagInk}[alarms > 0], alarms, a.opts.Version)
 
 	var b strings.Builder
@@ -393,7 +399,7 @@ func (a *App) renderHeader() {
 	var hs []hint
 	for _, ac := range a.actionsFor(a.res.Name) {
 		label := ac.Label
-		if ac.Write && !a.opts.AllowWrite {
+		if a.deniedInScope(ac) {
 			label = "[#7d84b2]" + label
 		}
 		hs = append(hs, hint{ac.Key, label})
@@ -479,8 +485,8 @@ func (a *App) tableKeys(ev *tcell.EventKey) *tcell.EventKey {
 			if row == nil {
 				return nil
 			}
-			if ac.Write && !a.opts.AllowWrite {
-				a.flash("[#ffb020]read-only: quit and start t9s --write to " + strings.ToLower(ac.Label))
+			if ok, why := a.allowed(ac, row); !ok {
+				a.flash("[#ffb020]" + tview.Escape(why))
 				return nil
 			}
 			ac.Run(row)
@@ -675,7 +681,8 @@ const helpText = `[#ff3fa5::b]TOP 10 CLUSTERCONTROL TASKS[-:-:-]
   :q  ctrl-c             quit
 
 The bottom bar shows where you are: controller:/Cluster/node/view
-Actions that change clusters need --write; each asks to confirm and runs as a
-normal cmon job, recorded in the ClusterControl job list.
+What you can change depends on your ClusterControl user: its teams and the
+cluster permissions set in User management. Keys you may not use are dimmed.
+Each change asks to confirm and runs as a normal cmon job or request.
 
 esc / q closes this page.`

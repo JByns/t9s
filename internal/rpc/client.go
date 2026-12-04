@@ -136,6 +136,38 @@ func (c *Client) Call(path, operation string, params Map) (Map, error) {
 	return reply, err
 }
 
+// CheckAccess asks cmon whether the logged-in user has the given rights on
+// an object of the ClusterControl tree, for example a cluster ("/My Cluster").
+// privileges uses r, w and x ("x" = execute, needed to run jobs). It returns
+// false, nil when cmon answers AccessDenied.
+func (c *Client) CheckAccess(path, privileges string) (bool, error) {
+	req := Map{"operation": "checkAccess", "path": path, "privileges": privileges}
+	_, err := c.post("/v2/tree", req)
+	if re, ok := err.(*ReplyError); ok && re.Status == "AuthRequired" {
+		if lerr := c.relogin(); lerr == nil {
+			_, err = c.post("/v2/tree", req)
+		}
+	}
+	if err == nil {
+		return true, nil
+	}
+	if re, ok := err.(*ReplyError); ok && re.Status == "AccessDenied" {
+		return false, nil
+	}
+	return false, err
+}
+
+// WhoAmI returns the logged-in ClusterControl user, with its teams
+// ("groups").
+func (c *Client) WhoAmI() (Map, error) {
+	r, err := c.Call("/v2/users", "whoAmI", nil)
+	if err != nil {
+		return nil, err
+	}
+	u, _ := r["user"].(map[string]any)
+	return u, nil
+}
+
 // ReplyError is a reply whose request_status is not "Ok".
 type ReplyError struct {
 	Status  string

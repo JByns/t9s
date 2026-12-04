@@ -7,9 +7,9 @@ console for the database clusters that controller manages: health, alarms,
 jobs, backups, node operations, maintenance, failover, top queries and logs.
 
 ```
-Controller: ct-jessie-cc1 [RO]     <0> all                    <enter> Node logs   <m>   Maintenance
+Controller: ct-jessie-cc1          <0> all                    <enter> Node logs   <m>   Maintenance
 Cmon:       https://localhost:9501 <1> Redis Cluster          <t>     Top         <p>   Promote
-User:       dba                    <2> MySQL Galera Cluster   <a>     Alarms      <:>   Command
+User:       dba (admins) full      <2> MySQL Galera Cluster   <a>     Alarms      <:>   Command
 Clusters:   7 (1 failed)           <3> PostgreSQL Streaming   <s>     Start       </>   Filter
 Alarms:     0                      <4> MySQL Replication      <S>     Stop        <d>   Describe
 t9s:        0.2.0                  <5> MongoDB Replica        <ctrl-r> Restart    <esc> Back
@@ -18,7 +18,7 @@ t9s:        0.2.0                  <5> MongoDB Replica        <ctrl-r> Restart  
 ║  35  MSSQL_AO_Async  ct-jessie-node4  10.10.16.8  1433  mssql  PRIMARY    Online    ║
 ║  35  MSSQL_AO_Async  ct-jessie-node5  10.10.16.9  1433  mssql  SECONDARY  Online    ║
 ╚═══════════════════════════════════════════════════════════════════════════════════╝
- ct-jessie-cc1:/MSSQL_AO_Async/nodes                                 ⟳ 5s (0s ago)  RO
+ ct-jessie-cc1:/MSSQL_AO_Async/nodes                               ⟳ 5s (0s ago)  full
 ```
 
 It talks only to the cmon on the machine it runs on, and cmon does the work
@@ -37,7 +37,7 @@ the whole picture, from install to the database nodes.
 4. [Start t9s and log in](#4-start-t9s-and-log-in)
 5. [Read the screen](#5-read-the-screen)
 6. [Your first five minutes: a guided tour](#6-your-first-five-minutes-a-guided-tour)
-7. [Turn on write mode to make changes](#7-turn-on-write-mode-to-make-changes)
+7. [What you can change: your ClusterControl permissions](#7-what-you-can-change-your-clustercontrol-permissions)
 
 **Task guides**
 
@@ -125,7 +125,7 @@ You should see something like:
 ==> downloading t9s_linux_amd64.tar.gz for v0.2.0 from github.com/JByns/t9s
 ==> checksum OK
 ==> installed /usr/local/bin/t9s (t9s 0.2.0)
-==> ready: run  t9s  (add --write to make changes)
+==> ready: run  t9s  (what you can change follows your ClusterControl user)
 ```
 
 The program is installed as `/usr/local/bin/t9s`. To install somewhere else,
@@ -206,10 +206,9 @@ t9s --user alice
 t9s uses `~/.s9s/alice.key` if it exists, otherwise it asks for alice's
 password.
 
-When the login works, the **clusters** view opens. t9s always starts in
-**read-only** mode (`[RO]` in the header): you can look at everything, but
-nothing can be changed by accident. See [step 7](#7-turn-on-write-mode-to-make-changes)
-for making changes.
+When the login works, the **clusters** view opens. The header shows your user,
+its team and what it may change (`full`, `partial` or `read-only`), straight
+from your ClusterControl permissions. See [step 7](#7-what-you-can-change-your-clustercontrol-permissions).
 
 If you see an error instead, go to [Troubleshooting](#troubleshooting).
 
@@ -222,19 +221,19 @@ If you see an error instead, go to [Troubleshooting](#troubleshooting).
 │ ④ view(scope)[rows]                                                                  │
 │ ⑤ rows, coloured by status                                                           │
 ├─ footer ────────────────────────────────────────────────────────────────────────────┤
-│ ⑥ path bar: controller:/Cluster/node/view/file              ⑦ ⟳ refresh  RO/RW     │
+│ ⑥ path bar: controller:/Cluster/node/view/file              ⑦ ⟳ refresh  access    │
 └─────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | # | Part | What it tells you |
 |---|---|---|
-| ① | Controller info | Controller host name and mode (`[RO]` read-only / `[RW]` read-write), cmon address, your user, number of clusters (and how many failed), number of open alarms (red when above 0), t9s version |
+| ① | Controller info | Controller host name, cmon address, your user with its team and access level (`full`, `partial`, `read-only`), number of clusters (and how many failed), number of open alarms (red when above 0), t9s version |
 | ② | Cluster scopes | `<0> all` and `<1>`–`<9>` for the first nine clusters by ID. Press the number to show only that cluster in every view. |
-| ③ | Keys | The keys that work in the view you are looking at. Changes are listed even in read-only mode, so you can see what exists. |
+| ③ | Keys | The keys that work in the view you are looking at. Keys your user may not use (on any cluster in the scope) are dimmed. |
 | ④ | Table title | View name, scope in brackets, row count, and the active filter, e.g. `nodes(MSSQL_AO_Async)[2]` or `jobs(all)[2] </backup>` |
 | ⑤ | Rows | **Light text**: OK. **Amber**: warning, busy or in maintenance. **Red**: failed, offline or critical. **Dim**: completed. The selected row is white on blue. |
 | ⑥ | Path bar | Where you are. `ct-jessie-cc1:/MSSQL_AO_Async/ct-jessie-node4/logs` means: controller `ct-jessie-cc1`, cluster `MSSQL_AO_Async`, node `ct-jessie-node4`, view `logs`. Spaces in cluster names show as `_`. |
-| ⑦ | Status | The refresh interval and how long ago the data was loaded, and `RO`/`RW`. Messages such as `job 1234 created` appear here for a few seconds. |
+| ⑦ | Status | The refresh interval, how long ago the data was loaded, and your access level. Messages such as `job 1234 created` appear here for a few seconds. |
 
 The table refreshes on its own every 5 seconds.
 
@@ -272,45 +271,65 @@ That is the whole navigation model:
 - **`:` jumps to any view**, **`/` filters**, **`0`–`9` picks a cluster**.
 - **`d` shows the details** of any row.
 
-## 7. Turn on write mode to make changes
+## 7. What you can change: your ClusterControl permissions
 
-t9s starts read-only. If you press a key that changes something (for example
-`ctrl-r` on a node), the status line says:
+t9s has no write mode of its own. What you can do is exactly what your
+ClusterControl user may do, as set in ClusterControl **User management**
+(users, teams and their cluster permissions). An admin changes them there, not
+in t9s.
 
-```
-read-only: quit and start t9s --write to restart
-```
+| Your user | Header shows | What you can do in t9s |
+|---|---|---|
+| In the `admins` team | `full` | Every action on every cluster |
+| Allowed to change some clusters only | `partial` | Actions on those clusters; the others are view-only |
+| Allowed to view only | `read-only` | Look at everything you can see; no changes |
 
-To make changes, quit (`ctrl-c`) and start t9s again with `--write`:
+How t9s applies it:
 
-```bash
-t9s --write
-```
+1. **At start, t9s asks cmon what your user may do on each cluster** and asks
+   again every minute, so a change in User management shows up without a
+   restart.
+2. **Keys you cannot use are dimmed** in the header for the current scope.
+3. **If you press one anyway**, nothing is sent and the status line says why,
+   for example:
 
-The header now shows `[RW]` in red. Even in write mode:
+   ```
+   not allowed: ops (operators) has no execute access to ClickHouse (set in User management)
+   ```
 
-1. **Every change asks first.** A red **confirm** box shows what will happen.
-   **Cancel** is highlighted first. Press `→` to highlight **OK** and `enter`
-   to go ahead, or `enter` on **Cancel** (or `esc`) to stop.
-2. **Risky changes need the name typed.** Stop node, promote, rolling restart
-   and restore ask you to type the node or cluster name exactly. If it does not
+4. **cmon checks every request again.** If it refuses, t9s shows
+   `not allowed by ClusterControl: ...`.
+
+| Action | Permission it needs on the cluster |
+|---|---|
+| Jobs: backup, restore, start, stop, restart, promote, rolling restart; abort job; kill query | execute |
+| Acknowledge alarm | write |
+| Maintenance on/off | checked by cmon when you press it |
+| Everything else (views, logs, describe) | view |
+
+Every change, whoever runs it:
+
+1. **Asks first.** A red **confirm** box shows what will happen. **Cancel** is
+   highlighted first. Press `→` to highlight **OK** and `enter` to go ahead, or
+   `enter` on **Cancel** (or `esc`) to stop.
+2. **Needs the name typed when risky.** Stop node, promote, rolling restart and
+   restore ask you to type the node or cluster name exactly. If it does not
    match, nothing happens and the status says `not confirmed`.
-3. **Every change runs as a ClusterControl job.** It is recorded in the
-   ClusterControl job list and audit log, under your user.
-4. **t9s opens the job's live log** right after it starts, so you can watch it.
+3. **Runs as a ClusterControl job or request**, recorded in the ClusterControl
+   job list and audit log under your user.
+4. **Opens the job's live log** right after it starts, so you can watch it.
    Press `esc` to leave the log; the job keeps running.
-5. **Your ClusterControl permissions apply.** If your user is not allowed to do
-   something, cmon refuses and t9s shows the error.
 
-Tip: use read-only `t9s` for day-to-day watching, and `t9s --write` only when
-you plan to change something.
+Tip: for people who should only watch, give them a ClusterControl user without
+change permissions. t9s then shows `read-only` for them.
 
 ---
 
 # Task guides
 
-Each guide lists the exact keys. Guides marked **(write)** need
-`t9s --write` (see [step 7](#7-turn-on-write-mode-to-make-changes)).
+Each guide lists the exact keys. Steps marked **(change)** change something,
+so your ClusterControl user needs permission for them (see
+[step 7](#7-what-you-can-change-your-clustercontrol-permissions)).
 
 ## Task 1: Check cluster and node health
 
@@ -331,7 +350,7 @@ Each guide lists the exact keys. Guides marked **(write)** need
 
 1. Type `:alarms` and `enter`. The header's **Alarms** count shows the total.
 2. Read `SEVERITY`, `HOST`, `TITLE` and `MESSAGE`. Press `d` for full details.
-3. **(write)** To acknowledge (ignore) an alarm: select it and press `a`, then
+3. **(change)** To acknowledge (ignore) an alarm: select it and press `a`, then
    choose **OK**. The alarm leaves the list on the next refresh.
 
 Shortcut: on a cluster or node row, `a` opens the alarms for just that cluster
@@ -343,14 +362,14 @@ or node.
    progress.
 2. Press `enter` on a job to open its **live log**. It keeps updating while the
    job runs and scrolls to the newest line. Press `esc` to go back.
-3. **(write)** To abort a running job: select it and press `ctrl-k`, then
+3. **(change)** To abort a running job: select it and press `ctrl-k`, then
    **OK**. Jobs that already finished cannot be aborted.
 
 Shortcut: on a cluster row, `j` opens the jobs of that cluster.
 
 ## Task 4: Create a backup
 
-**(write)**
+**(change)**
 
 1. Open `:clusters`, select the cluster, and press `b`.
    (Or in `:backups`, select any backup of that cluster and press `c`.)
@@ -369,7 +388,7 @@ Shortcut: on a cluster row, `j` opens the jobs of that cluster.
 
 ## Task 5: Restore a backup
 
-**(write)** Restore overwrites the data on the cluster. Be sure you have the
+**(change)** Restore overwrites the data on the cluster. Be sure you have the
 right backup.
 
 1. Type `:backups` and `enter`. Optionally press a number to show one cluster.
@@ -382,7 +401,7 @@ right backup.
 
 ## Task 6: Start, stop or restart a node
 
-**(write)**
+**(change)**
 
 1. Open the nodes: `enter` on a cluster, or `:nodes`.
 2. Select the node.
@@ -395,7 +414,7 @@ right backup.
 
 ## Task 7: Put a cluster or node in maintenance
 
-**(write)** Maintenance holds alarms and automatic recovery for a time, so
+**(change)** Maintenance holds alarms and automatic recovery for a time, so
 planned work does not raise alerts or trigger failover.
 
 To start maintenance:
@@ -416,7 +435,7 @@ To end maintenance early:
 
 ## Task 8: Promote a replica (failover)
 
-**(write)** The selected replica becomes the primary; the current primary is
+**(change)** The selected replica becomes the primary; the current primary is
 demoted.
 
 1. Open the nodes of the cluster (`enter` on the cluster).
@@ -428,7 +447,7 @@ demoted.
 
 ## Task 9: Rolling restart of a cluster
 
-**(write)** ClusterControl restarts the nodes one at a time, so the cluster
+**(change)** ClusterControl restarts the nodes one at a time, so the cluster
 stays available.
 
 1. In `:clusters`, select the cluster.
@@ -444,7 +463,7 @@ stays available.
 2. Type `:queries` to see the top query digests over time: `COUNT`, average
    and maximum wait, and the statement pattern. This finds the statements that
    cost the most overall.
-3. **(write)** To kill a running query: in `:top`, select it and press
+3. **(change)** To kill a running query: in `:top`, select it and press
    `ctrl-k`. The confirm box shows the PID, node and query. Choose **OK**.
 
 ## Task 11: Read database log files
@@ -486,7 +505,7 @@ If a cluster has no files in `:logs`, cmon has not collected log files for it
               │  │ backups, logs ...  │                 │                 │  │              │ (every   │
               │  │                    │  ⑤ actions      │                 │  │              │ cluster) │
               │  │                    │ ──────────────▶ │ runs each as a  │  │              └──────────┘
-              │  └─────────▲──────────┘   (--write)     │ job → job list, │  │
+              │  └─────────▲──────────┘   if allowed    │ job → job list, │  │
               │            │ ② reads at start           │ audit log       │  │
               │  ┌─────────┴──────────────────────┐     └─────────────────┘  │
               │  │ ~/.s9s/s9s.conf or             │                          │
@@ -507,9 +526,10 @@ If a cluster has no files in `:logs`, cmon has not collected log files for it
    ClusterControl user.
 4. **Show views.** Each view is a table that t9s fills from cmon's RPC v2 API
    and refreshes every 5 seconds.
-5. **Run actions.** In write mode (`--write`), every change, such as a
-   restart, backup or failover, is sent to cmon as a job. It shows in the job
-   list and the audit log like any other ClusterControl job.
+5. **Run actions.** Every change, such as a restart, backup or failover, is
+   sent to cmon as a job. cmon runs it only if your ClusterControl user has
+   permission. It shows in the job list and the audit log like any other
+   ClusterControl job.
 6. **Reach the databases.** cmon, not t9s, connects to the database nodes and
    does the work. t9s never logs in to a database node itself.
 
@@ -615,26 +635,26 @@ highlighted button, `esc` cancels. **Cancel** is highlighted first, so pressing
 
 ### Per view
 
-| View | Key | Action | Needs `--write` |
+| View | Key | Action | Permission needed |
 |---|---|---|---|
 | clusters | `enter` | Nodes of the cluster | |
 | | `l` / `j` / `a` / `t` | Logs / Jobs / Alarms / Top for the cluster | |
-| | `b` | Backup now | yes |
-| | `m` | Maintenance on/off | yes |
-| | `ctrl-r` | Rolling restart | yes |
+| | `b` | Backup now | execute |
+| | `m` | Maintenance on/off | checked by cmon |
+| | `ctrl-r` | Rolling restart | execute |
 | nodes | `enter` | Log files of the node | |
 | | `t` / `a` | Top / Alarms for the node | |
-| | `s` / `S` / `ctrl-r` | Start / Stop / Restart | yes |
-| | `m` | Maintenance on/off | yes |
-| | `p` | Promote replica | yes |
+| | `s` / `S` / `ctrl-r` | Start / Stop / Restart | execute |
+| | `m` | Maintenance on/off | checked by cmon |
+| | `p` | Promote replica | execute |
 | jobs | `enter` | Follow the live job log | |
-| | `ctrl-k` | Abort job | yes |
-| alarms | `a` | Acknowledge | yes |
-| backups | `c` | Create backup | yes |
-| | `r` | Restore backup | yes |
+| | `ctrl-k` | Abort job | execute |
+| alarms | `a` | Acknowledge | write |
+| backups | `c` | Create backup | execute |
+| | `r` | Restore backup | execute |
 | logs | `enter` | View the file (follows live) | |
-| top | `ctrl-k` | Kill query | yes |
-| maintenance | `ctrl-d` | End maintenance | yes |
+| top | `ctrl-k` | Kill query | execute |
+| maintenance | `ctrl-d` | End maintenance | checked by cmon |
 
 ## Command-line reference
 
@@ -649,7 +669,6 @@ t9s version                 print the version
 | `--user` | `cmon_user` from the client config | ClusterControl user |
 | `--key` | `~/.s9s/<user>.key` | RSA key for key login |
 | `--refresh` | `5s` | How often views refresh, e.g. `--refresh 10s` |
-| `--write` | off | Allow changes |
 
 | Environment variable | Meaning |
 |---|---|
@@ -704,7 +723,9 @@ t9s keeps no files of its own, so nothing else needs cleaning up.
 | `login as ... failed` | Wrong user, key or password. Try `t9s --user <name>` and type the password. If key login fails, check that `~/.s9s/<user>.key` is the key registered for that user in ClusterControl. |
 | Boxes and lines draw as `?` | The terminal locale is not UTF-8 (common over SSH). t9s switches to `C.UTF-8` on its own; if your terminal really cannot show UTF-8, set `T9S_ASCII=1`. |
 | Columns are cut off | Make the terminal window at least 120 × 30. |
-| `read-only: quit and start t9s --write ...` | You pressed a key that changes something. Quit and start `t9s --write`. |
+| `not allowed: <user> has no execute/write access to <cluster>` | Your ClusterControl user may not do this on that cluster. Ask a ClusterControl admin to grant it in User management. t9s picks up the change within a minute. |
+| `not allowed by ClusterControl: ...` | cmon refused the request for your user. Same fix as above. |
+| `flag provided but not defined: -write` | `--write` was removed: start `t9s` without it. What you can change now follows your ClusterControl permissions. |
 | `not confirmed` | The name you typed in the confirm box did not match. Nothing was changed. |
 | `only completed backups can be restored` | Pick a backup whose status is `Completed`. |
 | `:logs` is empty for a cluster | cmon has not collected log files for it (log collection is off, or not supported for that database type). |
@@ -718,8 +739,9 @@ No. t9s runs on the ClusterControl controller. SSH to the controller and run
 it there.
 
 **Is it safe to run on production?**
-Yes, in the default read-only mode it only reads. Changes need `--write`,
-always ask for confirmation, and run as normal ClusterControl jobs.
+Yes. It can do only what your ClusterControl user may do. Every change asks
+for confirmation and runs as a normal ClusterControl job. For people who should
+only watch, use a ClusterControl user without change permissions.
 
 **Does it need its own user or password?**
 No. It uses your ClusterControl user and its permissions.
@@ -731,9 +753,10 @@ separately.
 **Does it store anything?**
 No. It writes no files, and the login session ends when you quit.
 
-**Why do some keys show in read-only mode?**
-So you can see what actions exist. Pressing them in read-only mode only shows
-a message.
+**Why are some keys dimmed?**
+Your ClusterControl user may not use them on the clusters you are looking at.
+They stay listed so you can see what exists; pressing one only shows why it is
+not allowed.
 
 ## Development
 
@@ -773,7 +796,9 @@ or macOS:
 
 ```bash
 make mock            # terminal 1: fake cmon on http://127.0.0.1:9501
-make dev             # terminal 2: t9s against the mock, in write mode
+make dev             # terminal 2: t9s against the mock as admin (all rights)
+make dev MOCK_USER=ops     # rights on clusters 13 and 16 only
+make dev MOCK_USER=viewer  # read-only
 ```
 
 **Adding a view:** add a `Resource` in `internal/ui/resources.go` with its
