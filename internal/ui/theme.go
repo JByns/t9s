@@ -23,6 +23,18 @@ import (
 //	warn             #ffb020  warning, busy, maintenance
 //	bad              #ff5a5a  failed, offline, critical, errors
 //
+// Cluster and node states have their own colours (see stateColor), based on
+// the ClusterControl web UI's status colours, with one shade per state:
+//
+//	green            #52c41a  STARTED, Online
+//	bad (red)        #ff5a5a  FAILURE, Failed
+//	orange           #ff8c42  Offline, SHUTTING_DOWN
+//	amber            #faad14  DEGRADED
+//	violet           #b37feb  RECOVERING, Recovery
+//	blue             #69b1ff  STARTING
+//	cyan             #36cfc9  STOPPED, Shut down
+//	grey             #9a9fb8  NOT_STARTED, UNKNOWN, MGMD_NO_CONTACT
+//
 // Inline colour tags in strings ("[#ff3fa5]") use the same hex values.
 var (
 	colBg        = tcell.NewHexColor(0x161a2f)
@@ -38,6 +50,15 @@ var (
 	colWarn      = tcell.NewHexColor(0xffb020)
 	colBad       = tcell.NewHexColor(0xff5a5a)
 	colWhite     = tcell.NewHexColor(0xffffff)
+
+	// Cluster and node state colours.
+	colGreen  = tcell.NewHexColor(0x52c41a)
+	colOrange = tcell.NewHexColor(0xff8c42)
+	colAmber  = tcell.NewHexColor(0xfaad14)
+	colViolet = tcell.NewHexColor(0xb37feb)
+	colBlue   = tcell.NewHexColor(0x69b1ff)
+	colCyan   = tcell.NewHexColor(0x36cfc9)
+	colGrey   = tcell.NewHexColor(0x9a9fb8)
 )
 
 // Colour names for tags built at run time ("[" + tagBad + "]").

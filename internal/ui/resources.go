@@ -39,7 +39,10 @@ type Column struct {
 	Value func(rpc.Map) string
 	// Status marks the column whose value colours the whole row.
 	Status bool
-	Right  bool
+	// State marks the state column of clusters and nodes: only that cell
+	// is coloured (stateColor), and a failed row turns red as a whole.
+	State bool
+	Right bool
 }
 
 // Resource is one browsable object type (clusters, nodes, jobs...).
@@ -160,6 +163,35 @@ func statusColor(s string) tcell.Color {
 	}
 }
 
+// stateColor gives each cluster state and node status its own colour. The
+// groups follow the ClusterControl web UI (green operational, red failed,
+// amber degraded, blue starting); states the web UI shows in one colour get
+// separate shades here so they are easy to tell apart.
+func stateColor(s string) tcell.Color {
+	u := strings.ToUpper(strings.TrimSpace(s))
+	u = strings.TrimPrefix(strings.TrimPrefix(u, "CLUSTER_"), "CMONHOST")
+	switch u {
+	case "":
+		return colInk
+	case "STARTED", "ONLINE":
+		return colGreen
+	case "FAILURE", "FAILED":
+		return colBad
+	case "OFFLINE", "SHUTTING_DOWN":
+		return colOrange
+	case "DEGRADED":
+		return colAmber
+	case "RECOVERING", "RECOVERY":
+		return colViolet
+	case "STARTING":
+		return colBlue
+	case "STOPPED", "SHUTDOWN":
+		return colCyan
+	default: // NOT_STARTED, UNKNOWN, MGMD_NO_CONTACT and anything new
+		return colGrey
+	}
+}
+
 func clusterInfo(c *rpc.Client) ([]rpc.Map, error) {
 	r, err := c.Call("/v2/clusters/", "getAllClusterInfo", rpc.Map{"with_hosts": true})
 	if err != nil {
@@ -227,7 +259,7 @@ var Resources = []*Resource{
 			{Title: "NAME", Value: field("cluster_name")},
 			{Title: "TYPE", Value: field("cluster_type")},
 			{Title: "VENDOR", Value: func(m rpc.Map) string { return strings.TrimSpace(rpc.Str(m, "vendor") + " " + rpc.Str(m, "version")) }},
-			{Title: "STATE", Value: field("state"), Status: true},
+			{Title: "STATE", Value: field("state"), State: true},
 			{Title: "NODES", Value: func(m rpc.Map) string {
 				n := 0
 				for _, h := range rpc.List(m, "hosts") {
@@ -278,7 +310,7 @@ var Resources = []*Resource{
 			{Title: "PORT", Value: field("port"), Right: true},
 			{Title: "TYPE", Value: field("nodetype")},
 			{Title: "ROLE", Value: field("role")},
-			{Title: "STATUS", Value: func(m rpc.Map) string { return strings.TrimPrefix(rpc.Str(m, "hoststatus"), "CmonHost") }, Status: true},
+			{Title: "STATUS", Value: func(m rpc.Map) string { return strings.TrimPrefix(rpc.Str(m, "hoststatus"), "CmonHost") }, State: true},
 			{Title: "VERSION", Value: field("version")},
 			{Title: "MAINT", Value: yesNo("maintenance_mode_active")},
 			{Title: "MESSAGE", Value: firstOf("message", "description")},

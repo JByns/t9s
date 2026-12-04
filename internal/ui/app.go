@@ -286,11 +286,14 @@ func (a *App) renderTable() {
 	f := strings.ToLower(a.filter)
 	for _, row := range a.rows {
 		vals := make([]string, len(a.res.Columns))
-		status := ""
+		status, stateCol := "", -1
 		for i, c := range a.res.Columns {
 			vals[i] = strings.ReplaceAll(c.Value(row), "\n", " ")
 			if c.Status {
 				status = vals[i]
+			}
+			if c.State {
+				stateCol = i
 			}
 		}
 		if f != "" && !strings.Contains(strings.ToLower(strings.Join(vals, " ")), f) {
@@ -298,9 +301,23 @@ func (a *App) renderTable() {
 		}
 		a.shown = append(a.shown, row)
 		color := statusColor(status)
+		var stateColour tcell.Color
+		if stateCol >= 0 {
+			// Clusters and nodes: only the state cell is coloured; a failed
+			// row stays red as a whole so failures stand out.
+			stateColour = stateColor(vals[stateCol])
+			color = colInk
+			if stateColour == colBad {
+				color = colBad
+			}
+		}
 		r := len(a.shown)
 		for i, c := range a.res.Columns {
-			cell := tview.NewTableCell(tview.Escape(vals[i]) + " ").SetTextColor(color).SetExpansion(1).SetMaxWidth(70)
+			cellColour := color
+			if i == stateCol {
+				cellColour = stateColour
+			}
+			cell := tview.NewTableCell(tview.Escape(vals[i]) + " ").SetTextColor(cellColour).SetExpansion(1).SetMaxWidth(70)
 			if c.Right {
 				cell.SetAlign(tview.AlignRight)
 			}

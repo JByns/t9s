@@ -103,6 +103,24 @@ func clusters() []any {
 			"state": "STARTED", "status_text": "All nodes are operational.", "cluster_auto_recovery": true,
 			"hosts": []any{host("ct-jessie-node4", "10.10.16.8", "mssql", "PRIMARY", "CmonHostOnline", 1433),
 				host("ct-jessie-node5", "10.10.16.9", "mssql", "SECONDARY", "CmonHostOnline", 1433)}},
+		// More states, so every state colour can be seen.
+		M{"cluster_id": 40, "cluster_name": "PostgreSQL Streaming", "cluster_type": "POSTGRESQL_SINGLE", "vendor": "postgresql", "version": "16",
+			"state": "RECOVERING", "status_text": "Recovering failed node.", "cluster_auto_recovery": true,
+			"hosts": []any{host("10.10.16.20", "10.10.16.20", "postgres", "master", "CmonHostOnline", 5432),
+				host("10.10.16.21", "10.10.16.21", "postgres", "slave", "CmonHostRecovery", 5432)}},
+		M{"cluster_id": 41, "cluster_name": "MongoDB Replica", "cluster_type": "MONGODB", "vendor": "percona", "version": "7.0",
+			"state": "STOPPED", "status_text": "Cluster is stopped.", "cluster_auto_recovery": false,
+			"hosts": []any{host("10.10.16.22", "10.10.16.22", "mongo", "primary", "CmonHostShutDown", 27017),
+				host("10.10.16.23", "10.10.16.23", "mongo", "secondary", "CmonHostShutDown", 27017)}},
+		M{"cluster_id": 42, "cluster_name": "Redis Sentinel", "cluster_type": "REDIS", "vendor": "redis", "version": "7.2",
+			"state": "STARTING", "status_text": "Cluster is starting.", "cluster_auto_recovery": true,
+			"hosts": []any{host("10.10.16.24", "10.10.16.24", "redis", "master", "CmonHostUnknown", 6379)}},
+		M{"cluster_id": 43, "cluster_name": "MariaDB Galera", "cluster_type": "GALERA", "vendor": "mariadb", "version": "11.4",
+			"state": "SHUTTING_DOWN", "status_text": "Cluster is shutting down.", "cluster_auto_recovery": true,
+			"hosts": []any{host("10.10.16.25", "10.10.16.25", "galera", "master", "CmonHostOnline", 3306)}},
+		M{"cluster_id": 44, "cluster_name": "Unknown Cluster", "cluster_type": "REPLICATION", "vendor": "oracle", "version": "8.4",
+			"state": "UNKNOWN", "status_text": "Cluster state is not known.", "cluster_auto_recovery": false,
+			"hosts": []any{host("10.10.16.26", "10.10.16.26", "mysql", "master", "CmonHostUnknown", 3306)}},
 	}
 	mu.Lock()
 	defer mu.Unlock()

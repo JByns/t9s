@@ -263,11 +263,29 @@ If you see an error instead, go to [Troubleshooting](#troubleshooting).
 | ② | Cluster scopes | `<0> all` and `<1>`–`<9>` for the first nine clusters by ID. Press the number to show only that cluster in every view. |
 | ③ | Keys | The keys that work in the view you are looking at. Keys your user may not use (on any cluster in the scope) are dimmed. |
 | ④ | Table title | View name, scope in brackets, row count, and the active filter, e.g. `nodes(MSSQL_AO_Async)[2]` or `jobs(all)[2] </backup>` |
-| ⑤ | Rows | **Light text**: OK. **Amber**: warning, busy or in maintenance. **Red**: failed, offline or critical. **Dim**: completed. The selected row is white on blue. |
+| ⑤ | Rows | In the clusters and nodes views, the **state** column has its own colour per state (see [State colours](#state-colours) below), and a **failed** cluster or node turns the whole row **red**. In other views: **light text** OK, **amber** warning, busy or in maintenance, **red** failed or critical, **dim** completed. The selected row is white on blue. |
 | ⑥ | Path bar | Where you are. `ct-jessie-cc1:/MSSQL_AO_Async/ct-jessie-node4/logs` means: controller `ct-jessie-cc1`, cluster `MSSQL_AO_Async`, node `ct-jessie-node4`, view `logs`. Spaces in cluster names show as `_`. |
 | ⑦ | Status | The refresh interval, how long ago the data was loaded, and your access level. Messages such as `job 1234 created` appear here for a few seconds. |
 
 The table refreshes on its own every 5 seconds.
+
+### State colours
+
+Cluster states (clusters view, `STATE`) and node statuses (nodes view,
+`STATUS`) follow the ClusterControl web UI's colours: green is operational, red
+is failed, amber is degraded and blue is starting. States that the web UI shows
+in the same colour get their own shade in t9s, so each is easy to recognise.
+
+| Colour | Cluster state | Node status | Meaning |
+|---|---|---|---|
+| Green | `STARTED` | `Online` | Working normally |
+| Red (whole row) | `FAILURE` | `Failed` | Failed: needs attention |
+| Orange | `SHUTTING_DOWN` | `OffLine` | Going down / not reachable |
+| Amber | `DEGRADED` | | Working, but some nodes have a problem |
+| Violet | `RECOVERING` | `Recovery` | ClusterControl is recovering it |
+| Blue | `STARTING` | | Starting up |
+| Cyan | `STOPPED` | `ShutDown` | Stopped on purpose |
+| Grey | `NOT_STARTED`, `UNKNOWN`, `MGMD_NO_CONTACT` | `Unknown` | State not known |
 
 t9s uses the Severalnines colours: a dark navy background, pink for keys and
 headings, and a magenta path bar. It sets its own background, so it looks the
@@ -823,8 +841,9 @@ scp bin/t9s-linux-amd64 root@<controller>:/usr/local/bin/t9s
 ```
 
 **Try every action safely with the mock controller.** It is a fake cmon on
-`127.0.0.1:9501` with four clusters (Galera, Replication, ClickHouse, SQL
-Server) that keeps state for jobs, maintenance and alarms. It works on Linux
+`127.0.0.1:9501` with nine clusters, one or more in each cluster and node
+state, so every [state colour](#state-colours) shows. It keeps state for jobs,
+maintenance and alarms. It works on Linux
 or macOS:
 
 ```bash

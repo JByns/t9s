@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gdamore/tcell/v2"
+
 	"github.com/JByns/t9s/internal/rpc"
 )
 
@@ -57,6 +59,24 @@ func TestFindResourceAliases(t *testing.T) {
 	for alias, want := range map[string]string{"cl": "clusters", "no": "nodes", "maint": "maintenance", "top": "top", "qu": "queries"} {
 		if r := FindResource(alias); r == nil || r.Name != want {
 			t.Errorf("FindResource(%q) wrong", alias)
+		}
+	}
+}
+
+func TestStateColor(t *testing.T) {
+	for in, want := range map[string]tcell.Color{
+		"STARTED": colGreen, "Online": colGreen, "CmonHostOnline": colGreen,
+		"FAILURE": colBad, "Failed": colBad,
+		"OffLine": colOrange, "SHUTTING_DOWN": colOrange,
+		"DEGRADED":   colAmber,
+		"RECOVERING": colViolet, "Recovery": colViolet,
+		"STARTING": colBlue,
+		"STOPPED":  colCyan, "ShutDown": colCyan, "CLUSTER_STOPPED": colCyan,
+		"NOT_STARTED": colGrey, "UNKNOWN": colGrey, "MGMD_NO_CONTACT": colGrey, "Unknown": colGrey, "SOMETHING_NEW": colGrey,
+		"": colInk,
+	} {
+		if got := stateColor(in); got != want {
+			t.Errorf("stateColor(%q) = %v, want %v", in, got, want)
 		}
 	}
 }
