@@ -1,0 +1,31 @@
+version: 2
+project_name: t9s
+
+builds:
+  - main: .
+    binary: t9s
+    env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64, arm64]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+
+archives:
+  # No version in the name, so releases/latest/download/<name> always works.
+  - name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    files: [README.md]
+
+nfpms:
+  - package_name: t9s
+    vendor: Severalnines
+    maintainer: JByns <jessie@severalnines.com>
+    homepage: https://github.com/JByns/t9s
+    description: Terminal UI client for ClusterControl, run on the controller
+    formats: [deb, rpm]
+    bindir: /usr/bin
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
